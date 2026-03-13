@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+:root {
+  --text-main: #edf6f3;
+  --muted-text: #b0c9c2;
+  --brand: #80dbc1;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  color: var(--text-main);
+  background:
+    radial-gradient(1200px 500px at 18% -10%, rgba(128, 219, 193, 0.23), transparent 58%),
+    radial-gradient(900px 460px at 88% 0%, rgba(243, 170, 91, 0.19), transparent 62%),
+    linear-gradient(180deg, #0c1e26 0%, #07131a 100%);
+}
