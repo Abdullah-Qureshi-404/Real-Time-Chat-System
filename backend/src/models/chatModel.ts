@@ -1,29 +1,21 @@
-import mongoose, { Schema, Document } from "mongoose";
-
-import { IUser } from "./userModel";
-
+import mongoose, { Schema, Document, Types } from "mongoose";
 
 export interface IChat extends Document {
-  participants: IUser["_id"][];
-  lastMessage?: Schema.Types.ObjectId;
+  participants: Types.ObjectId[];
+  lastMessage?: Types.ObjectId;
+  pairKey?: string;
 }
 
 const chatSchema = new Schema<IChat>(
   {
-    participants: [
-      {
-        type: Schema.Types.ObjectId,
-        ref: "User",
-        required: true,
-      },
-    ],
-    lastMessage: {
-      type: Schema.Types.ObjectId,
-      ref: "Message",
-    },
+    participants: [{ type: Schema.Types.ObjectId, ref: "User", required: true }],
+    lastMessage: { type: Schema.Types.ObjectId, ref: "Message" },
+    // Sorted "<userA>:<userB>" so the same two people can only ever have one chat.
+    pairKey: { type: String, unique: true, sparse: true },
   },
   { timestamps: true }
 );
 
-const Chat = mongoose.model<IChat>("Chat", chatSchema);
-export default Chat;
+chatSchema.index({ participants: 1, updatedAt: -1 });
+
+export default mongoose.model<IChat>("Chat", chatSchema);

@@ -1,40 +1,14 @@
 import { body } from "express-validator";
 
+const email = body("email").trim().isEmail().withMessage("Enter a valid email address.").toLowerCase();
+
 export const signupValidator = [
-  body("name")
-    .notEmpty()
-    .withMessage("Name is required")
-    .isLength({ min: 3 })
-    .withMessage("Name must be at least 3 characters long"),
-
-  body("email")
-    .notEmpty()
-    .withMessage("Email is required")
-    .isEmail()
-    .withMessage("Invalid email address"),
-
-  body("password")
-    .notEmpty()
-    .withMessage("Password is required")
-    .isLength({ min: 6 })
-    .withMessage("Password must be at least 6 characters long"),
-
-  body("role")
-    .optional()
-    .isIn(["admin", "user"])
-    .withMessage("Invalid role value"),
+  body("name", "Name must be 3 to 50 characters.").isString().trim().isLength({ min: 3, max: 50 }),
+  email,
+  body("password", "Password must be at least 8 characters.").isString().isLength({ min: 8, max: 128 }),
 ];
 
 export const loginValidator = [
-  body("email")
-    .notEmpty()
-    .withMessage("Email is required")
-    .isEmail()
-    .withMessage("Invalid email address"),
-
-  body("password")
-    .notEmpty()
-    .withMessage("Password is required")
-    .isLength({ min: 6 })
-    .withMessage("Password must be at least 6 characters long"),
+  email,
+  body("password", "Enter your password.").isString().notEmpty(),
 ];

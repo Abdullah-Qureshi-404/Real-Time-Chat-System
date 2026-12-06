@@ -1,84 +1,56 @@
-import type { AuthResponse, Chat, Message, User } from "../types/chat";
+import type { AuthResponse, Chat, Message, MessagePage, User } from "../types/chat";
 
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
+export const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:3000";
 
-type RequestOptions = {
-  method?: "GET" | "POST";
-  token?: string;
-  body?: unknown;
-};
+/** The saved login is no longer valid; the app logs out when it sees this. */
+export class AuthError extends Error {}
 
-const request = async <T>(path: string, options: RequestOptions = {}): Promise<T> => {
-  const response = await fetch(`${API_BASE}${path}`, {
-    method: options.method || "GET",
-    headers: {
-      "Content-Type": "application/json",
-      ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
-    },
-    ...(options.body ? { body: JSON.stringify(options.body) } : {}),
-  });
+type RequestOptions = { method?: "GET" | "POST"; token?: string; body?: unknown };
 
-  const json = await response.json();
-
-  if (!response.ok) {
-    throw new Error(json?.message || "Request failed");
+const request = async <T>(path: string, { method = "GET", token, body }: RequestOptions = {}): Promise<T> => {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+  } catch {
+    throw new Error("Can't reach the server. Check your connection and try again.");
   }
 
+  const json = await response.json().catch(() => null);
+  if (response.status === 401 && token) {
+    throw new AuthError(json?.message || "Your session expired. Please log in again.");
+  }
+  if (!response.ok) {
+    throw new Error(json?.message || "Something went wrong. Please try again.");
+  }
   return json as T;
 };
 
-export const signup = async (payload: {
-  name: string;
-  email: string;
-  password: string;
-}): Promise<AuthResponse> => {
-  return request<AuthResponse>("/api/auth/signup", {
-    method: "POST",
-    body: payload,
-  });
-};
+export const signup = (payload: { name: string; email: string; password: string }) =>
+  request<AuthResponse>("/api/auth/signup", { method: "POST", body: payload });
 
-export const login = async (payload: {
-  email: string;
-  password: string;
-}): Promise<AuthResponse> => {
-  return request<AuthResponse>("/api/auth/login", {
-    method: "POST",
-    body: payload,
-  });
-};
+export const login = (payload: { email: string; password: string }) =>
+  request<AuthResponse>("/api/auth/login", { method: "POST", body: payload });
 
-export const getUsers = async (token: string): Promise<User[]> => {
-  const response = await request<{ users: User[] }>("/api/auth/users", { token });
-  return response.users;
-};
+export const getUsers = async (token: string): Promise<User[]> =>
+  (await request<{ users: User[] }>("/api/auth/users", { token })).users;
 
-export const getChats = async (token: string): Promise<Chat[]> => {
-  const response = await request<{ chats: Chat[] }>("/api/chat", { token });
-  return response.chats;
-};
+export const getChats = async (token: string): Promise<Chat[]> =>
+  (await request<{ chats: Chat[] }>("/api/chat", { token })).chats;
 
-export const createChat = async (userId: string, token: string): Promise<Chat> => {
-  const response = await request<{ chat: Chat }>("/api/chat", {
-    method: "POST",
-    token,
-    body: { userId },
-  });
-  return response.chat;
-};
+export const createChat = async (userId: string, token: string): Promise<Chat> =>
+  (await request<{ chat: Chat }>("/api/chat", { method: "POST", token, body: { userId } })).chat;
 
-export const getChatMessages = async (chatId: string, token: string): Promise<Message[]> => {
-  return request<Message[]>(`/api/message/${chatId}`, { token });
-};
+export const getChatMessages = (chatId: string, token: string, before?: string) =>
+  request<MessagePage>(`/api/message/${chatId}${before ? `?before=${before}` : ""}`, { token });
 
 export const sendMessage = async (
-  payload: { chatId: string; content: string },
+  payload: { chatId: string; content: string; clientId: string },
   token: string
-): Promise<Message> => {
-  const response = await request<{ data: Message }>("/api/message", {
-    method: "POST",
-    token,
-    body: payload,
-  });
-  return response.data;
-};
+): Promise<Message> => (await request<{ data: Message }>("/api/message", { method: "POST", token, body: payload })).data;

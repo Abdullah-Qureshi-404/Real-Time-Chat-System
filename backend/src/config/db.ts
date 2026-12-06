@@ -1,12 +1,14 @@
 import mongoose from "mongoose";
+import { env } from "./env";
 
 const connectDB = async (): Promise<void> => {
   try {
-    const conn = await mongoose.connect(process.env.MONGO_URI as string);
-    console.log("Database Connected");
+    await mongoose.connect(env.mongoUri);
+    console.log("Database connected");
   } catch (err) {
-    console.error("DB connection Failed", err);
+    console.error("Database connection failed", err);
     process.exit(1);
   }
 };
+
 export default connectDB;

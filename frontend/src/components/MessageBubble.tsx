@@ -1,30 +1,38 @@
+import { formatTime } from "../lib/format";
 import type { Message } from "../types/chat";
 
 interface MessageBubbleProps {
   message: Message;
-  currentUserId: string;
+  isMine: boolean;
+  continued: boolean;
+  isLast: boolean;
+  fresh?: boolean;
+  onRetry: (message: Message) => void;
 }
 
-const MessageBubble = ({ message, currentUserId }: MessageBubbleProps) => {
-  const senderId = typeof message.senderId === "string" ? message.senderId : message.senderId._id;
-  const senderName = typeof message.senderId === "string" ? "User" : message.senderId.name;
-  const isSender = senderId === currentUserId;
+const MessageBubble = ({ message, isMine, continued, isLast, fresh = false, onRetry }: MessageBubbleProps) => {
+  const classes = ["message-row", isMine ? "mine" : "theirs", continued && "continued", isLast && "tail", fresh && "fresh", message.status]
+    .filter(Boolean)
+    .join(" ");
 
   return (
-    <article className={`message-row ${isSender ? "mine" : "theirs"}`}>
+    <div className={classes}>
       <div className="message-bubble">
         <p>{message.content}</p>
-        <footer>
-          <span>{isSender ? "You" : senderName}</span>
-          <span>
-            {new Date(message.createdAt).toLocaleTimeString([], {
-              hour: "2-digit",
-              minute: "2-digit",
-            })}
-          </span>
-        </footer>
+        <div className="message-meta">
+          {message.status === "failed" ? (
+            <>
+              Not sent.
+              <button type="button" className="retry-button" onClick={() => onRetry(message)}>
+                Retry
+              </button>
+            </>
+          ) : (
+            <time dateTime={message.createdAt}>{message.status === "sending" ? "Sending…" : formatTime(message.createdAt)}</time>
+          )}
+        </div>
       </div>
-    </article>
+    </div>
   );
 };
 

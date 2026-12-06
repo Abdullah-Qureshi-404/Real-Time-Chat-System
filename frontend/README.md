@@ -1,152 +1,78 @@
-# Chat Management System - Frontend
+# Chat frontend
 
-React + TypeScript + Vite frontend for authentication, chat listing, live messaging, and professional dashboard UI.
+React 19 + TypeScript + Vite, with Socket.IO for live messages.
 
-## Tech Stack
+## Setup
 
-- React 19
-- TypeScript
-- Vite
-- Socket.IO Client
-- Tailwind CSS (base import + custom CSS layers)
-
-## Key Features
-
-- Signup and login screens
-- JWT token persistence in localStorage
-- Fetch users and start one-to-one chats
-- Fetch chat list and chat messages from backend
-- Send messages via API
-- Receive live updates via Socket.IO events
-- Responsive and presentable UI for desktop/mobile
-
-## Project Structure
-
-```text
-src/
-  components/
-    Sidebar.tsx
-    ChatListItem.tsx
-    ChatWindow.tsx
-    MessageBubble.tsx
-    MessageInput.tsx
-  lib/
-    api.ts
-    socket.ts
-  types/
-    chat.ts
-  App.tsx
-  App.css
-  index.css
-  main.tsx
+```bash
+npm install
+cp .env.example .env
 ```
 
-## Environment Variables
-
-Create .env in frontend root:
+`.env` has one setting, the backend address (default `http://localhost:3000`):
 
 ```env
 VITE_API_URL=http://localhost:3000
 ```
 
-If backend is running on another port (for example 5000), update VITE_API_URL accordingly.
+The backend must be running to use the app (see `backend/README.md`).
 
-## Install and Run
-
-```bash
-npm install
-npm run dev
-```
-
-Build production bundle:
+## Commands
 
 ```bash
-npm run build
-npm run preview
+npm run dev      # start on http://localhost:5173
+npm test         # run all Jest tests (no backend needed)
+npm run lint     # ESLint
+npm run build    # type check + production build
+npm run preview  # serve the production build
 ```
 
-## How Integration Works
+## Tests
 
-### API Layer
+Jest + React Testing Library in a simulated browser (jsdom). The API (`src/lib/api.ts`) and socket (`src/lib/socket.ts`) are mocked, so tests control every server answer and live event.
 
-File: src/lib/api.ts
-
-Main methods:
-- signup
-- login
-- getUsers
-- getChats
-- createChat
-- getChatMessages
-- sendMessage
-
-All protected calls include Authorization: Bearer token header.
-
-### Socket Layer
-
-File: src/lib/socket.ts
-
-Socket lifecycle methods:
-- connectSocket
-- disconnectSocket
-
-App event handling in src/App.tsx:
-- emits register with current user id
-- emits joinChat with selected chat id
-- listens messageReceived for live messages
-- listens notification for sidebar updates
-
-## UI Notes
-
-- Main layout uses topbar + sidebar + chat panel
-- Empty states are implemented for no chat/no message
-- Message input supports Enter to send and Shift+Enter for new line
-- Theme and typography are tuned in App.css and index.css
-
-## Backend Requirements
-
-Frontend expects backend endpoints:
-- /api/auth/signup
-- /api/auth/login
-- /api/auth/users
-- /api/chat
-- /api/message
-
-And Socket.IO running on same host as VITE_API_URL.
-
-## Real-Time Test Guide
-
-1. Start backend
-2. Start frontend
-3. Open app in two browsers (normal + incognito)
-4. Login as two different users
-5. Open same chat in both windows
-6. Send message from one user
-7. Verify second user receives message instantly without page refresh
-
-## Troubleshooting
-
-### Frontend dev server fails
-
-Run:
-
-```bash
-npm install
-npm run dev
+```text
+tests/
+  setup/                     browser features jsdom lacks, CSS stub
+  helpers/                   shows the app with a fake server and sample chats
+  authentication/            log in, sign up, show password, log out, expired session   (FE-AUTH)
+  chats/                     chat list, search, new chats, unread badges                (FE-CHAT)
+  messaging/                 reading, sending, retry, older messages                    (FE-MSG)
+  realtime/                  live messages, two tabs, reconnect                         (FE-RT)
+  errors-and-accessibility/  error banner, names for screen readers                     (FE-UI)
+  api/                       how the website talks to the backend                       (FE-API)
+  shared/                    initials, avatar colors, dates and times                   (FE-UTIL)
 ```
 
-Then check terminal error details for missing package or port conflict.
+Every test file starts with a header (module, features, purpose). Every test has a comment block
+(test case ID, title, test data, expected result) and `// Step` comments inside.text
+tests/
+  renderApp.tsx       renders the app with mocked API/socket and sample chats
+  setup.ts            browser features jsdom lacks (matchMedia, scrollTo)
+  auth.test.tsx       log in, sign up, show password, stay logged in, log out, expired session
+  chats.test.tsx      chat list, "You:" previews, search, "/" shortcut, new chats, unread badges
+  messaging.test.tsx  loading, grouping, starters, Enter/Shift+Enter, retry, older messages, "New messages"
+  realtime.test.tsx   live messages, multi-tab sync, new chats, reconnect, refused socket, error banner, accessible names
+  api.test.ts         request URLs, tokens, errors and logout on expired session
+  format.test.ts      initials, avatar colors, dates and times
+```
 
-### API calls failing
+Visual checks (phone vs desktop layout, long text wrapping, reduced motion) can't run in jsdom; check them in the browser.
 
-Check:
-1. Backend is running
-2. VITE_API_URL matches backend host/port
-3. Token exists in localStorage after login
+## Structure
 
-### No real-time update
+```text
+src/
+  components/  AuthScreen, Sidebar, ChatWindow, MessageBubble, MessageInput, Icon
+  lib/         api.ts (REST), socket.ts (Socket.IO), format.ts (dates, names)
+  types/       shared types
+  App.tsx      app state: session, chats, messages, outbox, unread counts
+```
 
-Check:
-1. Backend Socket.IO server is running
-2. Browser devtools Network tab shows active websocket
-3. Both users opened the same chat room
+## How it works
+
+- Messages appear immediately when sent (marked "Sending…"); failed sends stay visible with a Retry button.
+- The socket connects with the login token and listens for `messageReceived`. After a reconnect the app refetches chats and the open conversation.
+- An expired session logs the user out with a message.
+- Unread counts are tracked for the current session only.
+- On phones the chat list and the open chat are separate screens with a back button.

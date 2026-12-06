@@ -1,214 +1,106 @@
-# Chat Management System - Backend
+# Chat backend
 
-Node.js + Express + TypeScript backend for authentication, chat management, message APIs, and Socket.IO real-time communication.
+Node.js + Express 5 + TypeScript API with MongoDB (Mongoose) and Socket.IO for live messages.
 
-## Tech Stack
-
-- Node.js
-- Express
-- TypeScript
-- MongoDB + Mongoose
-- Socket.IO
-- Redis (optional)
-- JSON Web Token (JWT)
-- express-validator
-
-## Key Features
-
-- User signup and login with JWT
-- Protected routes with token-based auth
-- Create and fetch one-to-one chats
-- Send and fetch chat messages
-- Real-time message delivery using Socket.IO
-- Notification emission for chat participants
-- Request validation with express-validator
-- Redis optional mode with in-memory fallback
-
-## Project Structure
-
-```text
-src/
-  config/
-    db.ts
-    redis.ts
-  controller/
-    authController.ts
-    chatController.ts
-    messageController.ts
-  middlewares/
-    authMiddleware.ts
-    validateRequest.ts
-  models/
-    userModel.ts
-    chatModel.ts
-    messageModel.ts
-  routes/
-    auth.ts
-    chatRoutes.ts
-    messageRoutes.ts
-  validators/
-    authValidator.ts
-    chatValidator.ts
-    messageValidator.ts
-  server.ts
-```
-
-## Environment Variables
-
-Create a .env file in backend root:
-
-```env
-JWT_SECRET=your_secret
-PORT=3000
-MONGO_URI=mongodb://localhost:27017/User
-REDIS_URL=redis://127.0.0.1:6379
-```
-
-Notes:
-- If port 3000 is occupied, change PORT to any free port (for example 5000).
-- REDIS_URL is optional. If Redis is unavailable, backend uses in-memory fallback.
-
-## Install and Run
+## Setup
 
 ```bash
 npm install
-npm run dev
+cp .env.example .env
 ```
 
-Production build and start:
+Edit `.env`:
+
+| Variable | Required | Meaning |
+|---|---|---|
+| `MONGO_URI` | yes | MongoDB address, e.g. `mongodb://localhost:27017/chat` |
+| `JWT_SECRET` | yes | Long random text used to sign login tokens |
+| `PORT` | no | Default `3000` |
+| `CLIENT_ORIGIN` | no | Frontend URL allowed by CORS, default `http://localhost:5173` |
+
+The server refuses to start if `MONGO_URI` or `JWT_SECRET` is missing. MongoDB must be running (see the root README).
+
+## Commands
 
 ```bash
-npm run build
-npm run start
+npm run dev        # start with auto-reload on http://localhost:3000
+npm test           # run all Jest tests (no MongoDB or .env needed)
+npm run typecheck  # TypeScript check
+npm run build && npm start   # production build and start
 ```
 
-## Authentication
+## Tests
 
-Protected routes require:
+Jest + Supertest + Socket.IO client, with an in-memory MongoDB (`mongodb-memory-server`, downloaded on the first run).
+Each test file gets its own empty database, so tests never touch your real data.
 
-```http
-Authorization: Bearer <token>
+```text
+tests/
+  setup/               starts the in-memory MongoDB and sets test settings
+  helpers/             shared code: create users, open chats, send messages, live connection
+  authentication/      sign up and log in                  (BE-AUTH)
+  users/               the people list                     (BE-USER)
+  chats/               start a chat, my chat list          (BE-CHAT)
+  messages/            send messages, history, pages       (BE-MSG)
+  permissions/         login required, private chats       (BE-PERM)
+  realtime/            live connection and live messages   (BE-RT)
+  api/                 health check, broken requests       (BE-API)
+  rate-limits/         too many log ins or messages        (BE-RATE)
+  security/            expired tokens, hashed passwords    (BE-SEC)
+  settings/            required .env values                (BE-ENV)
+  database/            database indexes                    (BE-DB)
+```
+
+Every test file starts with a header (module, features, purpose). Every test has a comment block
+(test case ID, title, test data, expected result) and `// Step` comments inside.text
+tests/
+  setup/            in-memory MongoDB, test env values, per-file database
+  helpers.ts        create users, open chats, send messages
+  auth.test.ts      sign up, log in, people list, expired tokens, password hashing
+  chats.test.ts     start a chat, chat list order, database indexes
+  messages.test.ts  sending, validation, duplicates (clientId), history paging, privacy
+  realtime.test.ts  Socket.IO login, live delivery, other devices, outsiders get nothing
+  api.test.ts       health check, 404, broken/oversized JSON, required env variables
+  rateLimit.test.ts log in and send rate limits
+```
+
+## Structure
+
+```text
+src/
+  config/       env.ts (validated env), db.ts
+  controller/   request handlers (auth, chat, message)
+  middlewares/  auth (JWT), validation, rate limits, error handler
+  models/       User, Chat, Message (with indexes)
+  routes/       route definitions
+  services/     shared data rules (chat membership)
+  validators/   express-validator rules
+  socket.ts     Socket.IO setup and emit helper
+  app.ts        Express app (routes and middleware)
+  server.ts     entry: connects to MongoDB and starts the server
 ```
 
 ## REST API
 
-Base URL: http://localhost:<PORT>
+Protected routes need `Authorization: Bearer <token>`.
 
-### Auth Routes
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/api/auth/signup` | `{ name, email, password }` (password 8+ chars) |
+| POST | `/api/auth/login` | `{ email, password }` |
+| GET | `/api/auth/users` | Other users (`_id`, `name`) |
+| POST | `/api/chat` | `{ userId }`, returns the existing chat for the pair or creates it |
+| GET | `/api/chat` | Your chats, newest first |
+| POST | `/api/message` | `{ chatId, content, clientId? }`; the same `clientId` never creates a duplicate |
+| GET | `/api/message/:chatId?before=<messageId>` | 50 messages per page: `{ messages, hasMore }` |
+| GET | `/health` | Health check |
 
-- POST /api/auth/signup
-- POST /api/auth/login
-- GET /api/auth/users (protected)
+Only chat participants can read or send messages in a chat. Log in/sign up (20 per 15 min) and sending (60 per min) are rate limited.
 
-Signup body:
+## Real-time (Socket.IO)
 
-```json
-{
-  "name": "John Doe",
-  "email": "john@example.com",
-  "password": "123456",
-  "role": "user"
-}
-```
+- Connect with the login token: `io(URL, { auth: { token } })`. Connections without a valid token are refused with `Unauthorized`.
+- Each socket joins its user's room, so all of a user's tabs and devices stay in sync.
+- Server → client: `messageReceived` (the saved message), sent to every participant of the chat.
 
-Login body:
-
-```json
-{
-  "email": "john@example.com",
-  "password": "123456"
-}
-```
-
-### Chat Routes
-
-- POST /api/chat (protected)
-- GET /api/chat (protected)
-
-Create chat body:
-
-```json
-{
-  "userId": "<other_user_id>"
-}
-```
-
-### Message Routes
-
-- POST /api/message (protected)
-- GET /api/message/:chatId (protected)
-
-Send message body:
-
-```json
-{
-  "chatId": "<chat_id>",
-  "content": "Hello"
-}
-```
-
-## Socket.IO Real-Time Events
-
-Connection namespace: default
-
-Client -> Server:
-- register (userId)
-- joinChat (chatId)
-
-Server -> Client:
-- messageReceived
-- notification
-
-Flow:
-1. Client connects
-2. Client emits register with logged-in user id
-3. Client emits joinChat for active chat room
-4. On message send, server emits messageReceived to room
-5. Server emits notification to participant socket ids
-
-## Redis Behavior
-
-File: src/config/redis.ts
-
-- Tries to connect to Redis first
-- If Redis is down, falls back to in-memory map automatically
-- This keeps local development running without Redis installation
-
-## Validation and Security
-
-- Input validation in validators folder
-- Validation response middleware: validateRequest
-- JWT auth middleware: protect
-- Chat membership check before sending message
-
-## Troubleshooting
-
-### Port already in use (EADDRINUSE)
-
-Cause: another app is using your PORT.
-
-Fix:
-1. Change PORT in .env
-2. Restart backend
-
-### Redis connection refused (ECONNREFUSED 6379)
-
-Cause: local Redis is not running.
-
-Fix options:
-1. Start Redis service/container
-2. Keep Redis stopped and use fallback mode (already implemented)
-
-### Mongo connection failed
-
-Check:
-1. MongoDB service is running
-2. MONGO_URI is correct
-
-## Quick Real-Time Test
-
-1. Start backend and frontend
-2. Open app in two browsers (normal + incognito)
-3. Login as two different users
-4. Open same chat on both sides
-5. Send message from user A and verify user B gets it instantly without refresh
+Real-time delivery runs in a single process. To run several instances, add the Socket.IO Redis adapter.

@@ -1,27 +1,75 @@
 @import "tailwindcss";
 
 :root {
-  --text-main: #edf6f3;
-  --muted-text: #b0c9c2;
-  --brand: #80dbc1;
+  /* Night: sidebar and auth showcase */
+  --night: #16131f;
+  --night-raised: #221d2e;
+  --night-line: #322b44;
+  --on-night: #f1eef9;
+  --on-night-muted: #a39db5;
+
+  /* Day: chat area */
+  --day: #f7f6fb;
+  --surface: #ffffff;
+  --ink: #1d1a29;
+  --muted: #5c5870;
+  --hairline: #e6e3ef;
+  --control: #8e89a3;
+
+  --danger: #c6283a;
+  --danger-soft: #fdecec;
+  --display: "Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  /* Default conversation color; each .tone-N overrides it */
+  --c: #6246ea;
+  color-scheme: light;
 }
 
-* {
-  box-sizing: border-box;
-}
+/* Jewel tones, one per conversation. White text on each is 5.2:1 or better. */
+.tone-0 { --c: #6246ea; }
+.tone-1 { --c: #c92f5b; }
+.tone-2 { --c: #0a7a6d; }
+.tone-3 { --c: #2459d6; }
+.tone-4 { --c: #a8580a; }
 
-html,
-body,
-#root {
-  min-height: 100%;
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
-  font-family: "Plus Jakarta Sans", sans-serif;
-  color: var(--text-main);
-  background:
-    radial-gradient(1200px 500px at 18% -10%, rgba(128, 219, 193, 0.23), transparent 58%),
-    radial-gradient(900px 460px at 88% 0%, rgba(243, 170, 91, 0.19), transparent 62%),
-    linear-gradient(180deg, #0c1e26 0%, #07131a 100%);
+  font-family: "Instrument Sans", system-ui, sans-serif;
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--night);
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 2px solid var(--c);
+  outline-offset: 2px;
+}
+
+.sidebar :focus-visible {
+  outline-color: var(--on-night);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

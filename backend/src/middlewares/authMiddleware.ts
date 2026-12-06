@@ -1,52 +1,31 @@
-import { Request, Response, NextFunction } from "express";
+import { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
+import { env } from "../config/env";
 
-interface AuthRequest extends Request {
-  user?: any;
+interface AuthUser {
+  id: string;
+  email: string;
 }
 
-export const protect = (
-  req: AuthRequest,
-  res: Response,
-  next: NextFunction
-) => {
-  const authHeader = req.headers.authorization;
+type AuthRequest = Request & { user?: AuthUser };
 
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    return res
-      .status(401)
-      .json({ message: "Token not provided" });
+export const signToken = (user: { _id: unknown; email: string }) =>
+  jwt.sign({ id: String(user._id), email: user.email }, env.jwtSecret, { expiresIn: "1d" });
+
+export const verifyToken = (token: unknown) => jwt.verify(String(token ?? ""), env.jwtSecret) as AuthUser;
+
+export const protect = (req: AuthRequest, res: Response, next: NextFunction) => {
+  const [scheme, token] = (req.headers.authorization || "").split(" ");
+  if (scheme !== "Bearer" || !token) {
+    return res.status(401).json({ message: "Please log in to continue." });
   }
-
-  const token = authHeader.split(" ")[1];
-
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET as string);
-    req.user = decoded;
+    req.user = verifyToken(token);
     next();
-  } catch (error) {
-    return res.status(401).json({ message: "Invalid token" });
+  } catch {
+    res.status(401).json({ message: "Your session expired. Please log in again." });
   }
 };
 
-
-
-
-// // Role-based access
-// export const authorize =
-//   (...roles: string[]) =>
-//   (req: AuthRequest, res: Response, next: NextFunction) => {
-//     if (!req.user) {
-//       return res.status(401).json({ message: "Not authenticated" });
-//     }
-
-//     if (!roles.includes(req.user.role)) {
-//       return res
-//         .status(403)
-//         .json({
-//           message: "do not have permission",
-//         });
-//     }
-
-//     next();
-//   };
+// Only call on routes behind `protect`.
+export const getUserId = (req: Request) => (req as AuthRequest).user!.id;
